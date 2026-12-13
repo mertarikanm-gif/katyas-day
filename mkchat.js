@@ -50,7 +50,7 @@ const ico={
 const CSS=`
 .mkc{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;background:var(--mkc-bg);color:var(--mkc-ink);font-family:var(--mkc-font);
  padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
-.mkc[hidden]{display:none}
+.mkc[hidden],.mkc [hidden]{display:none!important}
 .mkc *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 .mkc button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .mkc-h{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--mkc-line);background:var(--mkc-bar)}
