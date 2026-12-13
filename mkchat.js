@@ -88,6 +88,14 @@ const CSS=`
 .mkc-pan button{aspect-ratio:1;border-radius:16px;background:var(--mkc-chip);padding:8px}
 .mkc-pan button:active{transform:scale(.92)}
 .mkc-pan svg{width:100%;height:100%}
+.mkc-kb{border-top:1px solid var(--mkc-line);background:var(--mkc-bar);padding:8px 8px calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;user-select:none;-webkit-user-select:none}
+.mkc-kb .r{display:flex;gap:5px;justify-content:center}
+.mkc-kb button{flex:1 1 0;max-width:72px;height:var(--mkc-key);border-radius:10px;background:var(--mkc-input);border:1px solid var(--mkc-line);font-size:calc(var(--mkc-key) * .45);font-weight:600;color:var(--mkc-ink);box-shadow:0 2px 0 var(--mkc-line);touch-action:manipulation}
+.mkc-kb button:active{transform:translateY(2px);box-shadow:none;background:var(--mkc-chip)}
+.mkc-kb .w{max-width:none;flex:5 1 0}
+.mkc-kb .f{max-width:110px;flex:1.6 1 0;background:var(--mkc-chip);font-size:calc(var(--mkc-key) * .36)}
+.mkc-kb .f.on{background:var(--mkc-me);color:#fff}
+.mkc-tool.kbt{font-weight:800;font-size:calc(var(--mkc-btn) * .3);letter-spacing:-.02em}
 .mkc-rec{display:flex;align-items:center;gap:12px;flex:1;font-size:var(--mkc-fs);color:#E0454F;font-weight:700}
 .mkc-rec i{width:14px;height:14px;border-radius:50%;background:#E0454F;animation:mkcp 1s infinite}
 @keyframes mkcp{50%{opacity:.3}}
@@ -114,10 +122,10 @@ const CSS=`
 `;
 const THEMES={
  kid:{'--mkc-bg':'#FFF4F6','--mkc-bar':'#FFFFFF','--mkc-ink':'#3B2430','--mkc-soft':'#8A6874','--mkc-line':'#F3C4CD','--mkc-chip':'#FFE3E8','--mkc-me':'#E8435A','--mkc-other':'#FFFFFF','--mkc-otherInk':'#3B2430','--mkc-input':'#fff','--mkc-tool':'#E8435A',
-      '--mkc-font':'Andika,"Trebuchet MS",sans-serif','--mkc-hfont':'Grandstander,Andika,sans-serif','--mkc-fs':'20px','--mkc-hs':'26px','--mkc-btn':'58px','--mkc-sts':'130px','--mkc-pk':'92px'},
+      '--mkc-font':'Andika,"Trebuchet MS",sans-serif','--mkc-hfont':'Grandstander,Andika,sans-serif','--mkc-fs':'20px','--mkc-hs':'26px','--mkc-btn':'58px','--mkc-sts':'130px','--mkc-pk':'92px','--mkc-key':'54px'},
  kidNight:{'--mkc-bg':'#14183D','--mkc-bar':'#1E2347','--mkc-ink':'#F6F3FC','--mkc-soft':'#B9B3D6','--mkc-line':'#3A4080','--mkc-chip':'#2A3060','--mkc-me':'#E8435A','--mkc-other':'#2E3470','--mkc-otherInk':'#fff','--mkc-input':'#262B52','--mkc-tool':'#FF8FA3'},
  app:{'--mkc-bg':'var(--bg,#F2F2F7)','--mkc-bar':'var(--card,#fff)','--mkc-ink':'var(--ink,#111)','--mkc-soft':'var(--ink3,#8a8a8e)','--mkc-line':'color-mix(in srgb,var(--ink,#000) 12%,transparent)','--mkc-chip':'var(--chip,#ececf0)','--mkc-me':'var(--accent,#E0457B)','--mkc-other':'var(--card,#fff)','--mkc-otherInk':'var(--ink,#111)','--mkc-input':'var(--card,#fff)','--mkc-tool':'var(--accent,#E0457B)',
-      '--mkc-font':'-apple-system,system-ui,sans-serif','--mkc-hfont':'-apple-system,system-ui,sans-serif','--mkc-fs':'16.5px','--mkc-hs':'20px','--mkc-btn':'44px','--mkc-sts':'110px','--mkc-pk':'72px'}
+      '--mkc-font':'-apple-system,system-ui,sans-serif','--mkc-hfont':'-apple-system,system-ui,sans-serif','--mkc-fs':'16.5px','--mkc-hs':'20px','--mkc-btn':'44px','--mkc-sts':'110px','--mkc-pk':'72px','--mkc-key':'44px'}
 };
 
 const C={o:null,t:null,db:null,base:null,user:null,msgs:[],meta:{},unsubs:[],open:false,media:{},audio:null,playing:null,rec:null,root:null,lastSeenWrite:0};
@@ -145,10 +153,12 @@ function build(){
      <button class="mkc-tool" data-a="mic" aria-label="Voice">${ico.mic}</button>
      <label class="mkc-tool" aria-label="Photo">${ico.cam}<input type="file" accept="image/*" id="mkcFile" style="display:none"></label>
      <button class="mkc-tool" data-a="draw" aria-label="${esc(C.t.draw)}">${ico.draw}</button>
+     ${C.o.ruKeyboard?'<button class="mkc-tool kbt" data-a="kb" aria-label="Russian keyboard">АБВ</button>':''}
      <span class="mkc-rec" id="mkcRec" hidden><i></i><span id="mkcRecT">0:00</span> ${esc(C.t.tapStop)}</span>
      <textarea class="mkc-in" id="mkcIn" rows="1" placeholder="${esc(C.t.type)}"></textarea>
      <button class="mkc-tool mkc-send" data-a="send" aria-label="${esc(C.t.send)}">${ico.send}</button>
    </div>
+   <div class="mkc-kb" id="mkcKb" hidden></div>
    <div class="mkc-ov" id="mkcView" hidden><img alt=""></div>
    <div class="mkc-dr" id="mkcDraw" hidden><div class="tb" id="mkcDrTb"></div><div class="cv"><canvas id="mkcCv" width="1200" height="800"></canvas></div></div>`;
   document.body.appendChild(r);
@@ -157,6 +167,8 @@ function build(){
   $('#mkcIn').addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(120,e.target.scrollHeight)+'px'});
   $('#mkcIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&C.o.me!=='mila'){e.preventDefault();sendText()}});
   $('#mkcFile').addEventListener('change',onPhoto);
+  $('#mkcKb').addEventListener('pointerdown',e=>{const k=e.target.closest('[data-k]');if(!k)return;e.preventDefault();kbPress(k.dataset.k)});
+  $('#mkcIn').addEventListener('focus',()=>{if(KB.on)$('#mkcIn').setAttribute('inputmode','none')});
   $('#mkcView').addEventListener('click',()=>{$('#mkcView').hidden=true});
   // long press to delete own message
   let lp=null;
@@ -180,10 +192,11 @@ function onClick(e){
   const a=e.target.closest('[data-a]');if(!a)return;
   const act=a.dataset.a;
   if(act==='close')close();
-  else if(act==='stickers'){const p=$('#mkcPan');p.hidden=!p.hidden;tool('stickers',!p.hidden)}
+  else if(act==='stickers'){const p=$('#mkcPan');p.hidden=!p.hidden;tool('stickers',!p.hidden);if(!p.hidden)toggleKb(false)}
   else if(act==='send')sendText();
   else if(act==='mic')toggleRec();
   else if(act==='draw')openDraw();
+  else if(act==='kb')toggleKb();
 }
 function tool(name,on){const b=C.root.querySelector(`[data-a="${name}"]`);if(b)b.classList.toggle('on',on)}
 
@@ -221,7 +234,7 @@ async function sendMedia(type,dataURL,extra){
   }catch(e){console.warn(e);toast(C.t.err)}
 }
 async function getMedia(id){if(C.media[id])return C.media[id];const s=await C.base.collection('medya').doc(id).get();const d=s.exists?s.data().data:'';C.media[id]=d;return d}
-function sendText(){const i=$('#mkcIn');const v=i.value.trim();if(!v)return;i.value='';i.style.height='auto';sendMsg({type:'text',text:v.slice(0,2000)})}
+function sendText(){const i=$('#mkcIn');const v=i.value.trim();if(!v)return;i.value='';i.style.height='auto';if(KB.on){KB.shift=true;renderKb()}sendMsg({type:'text',text:v.slice(0,2000)})}
 function askDelete(id){
   const m=C.msgs.find(x=>x.id===id);if(!m)return;
   document.querySelectorAll('.mkc-ask').forEach(x=>x.remove());
@@ -274,7 +287,7 @@ async function toggleRec(){
 function recUI(on){
   const b=C.root.querySelector('[data-a="mic"]');b.classList.toggle('mkc-mic-on',on);
   $('#mkcRec').hidden=!on;$('#mkcIn').style.display=on?'none':'';
-  C.root.querySelectorAll('[data-a="stickers"],[data-a="draw"],[data-a="send"],label.mkc-tool').forEach(x=>x.style.display=on?'none':'');
+  if(on)toggleKb(false);C.root.querySelectorAll('[data-a="stickers"],[data-a="draw"],[data-a="send"],[data-a="kb"],label.mkc-tool').forEach(x=>x.style.display=on?'none':'');
 }
 async function playVoice(id,btn){
   if(C.audio&&C.playing===id){C.audio.pause();return}
@@ -327,6 +340,31 @@ function redraw(){const cv=$('#mkcCv'),x=cv.getContext('2d');x.fillStyle='#fff';
 function openDraw(){DR.strokes=[];redraw();drawTb();$('#mkcDraw').hidden=false;
   const cv=$('#mkcCv'),box=cv.parentElement.getBoundingClientRect();const r=Math.min((box.width-24)/cv.width,(box.height-24)/cv.height);cv.style.width=(cv.width*r)+'px';cv.style.height=(cv.height*r)+'px'}
 
+
+/* ---------- Russian on-screen keyboard (ЙЦУКЕН) ---------- */
+const KB={on:false,shift:true,rows:['йцукенгшщзхъ','фывапролджэ','ячсмитьбюё']};
+function renderKb(){
+  const up=c=>KB.shift?c.toUpperCase():c;
+  $('#mkcKb').innerHTML=KB.rows.map(r=>`<div class="r">${[...r].map(c=>`<button data-k="${c}">${up(c)}</button>`).join('')}</div>`).join('')+
+   `<div class="r"><button class="f${KB.shift?' on':''}" data-k="shift">⇧</button><button data-k=",">,</button><button class="w" data-k=" ">пробел</button><button data-k=".">.</button><button data-k="?">?</button><button data-k="!">!</button><button class="f" data-k="back">⌫</button></div>`;
+}
+function toggleKb(force){
+  const on=typeof force==='boolean'?force:!KB.on;KB.on=on;
+  const i=$('#mkcIn');const p=$('#mkcKb');if(!p)return;
+  p.hidden=!on;tool('kb',on);
+  if(on){i.setAttribute('inputmode','none');i.blur();KB.shift=!i.value.trim();renderKb();$('#mkcPan').hidden=true;tool('stickers',false);setTimeout(scrollEnd,30)}
+  else i.removeAttribute('inputmode');
+}
+function kbPress(k){
+  const i=$('#mkcIn');let v=i.value,a=i.selectionStart==null?v.length:i.selectionStart,b=i.selectionEnd==null?v.length:i.selectionEnd;
+  if(document.activeElement!==i){a=b=v.length}
+  if(k==='shift'){KB.shift=!KB.shift;renderKb();return}
+  if(k==='back'){if(a===b&&a>0)a--;v=v.slice(0,a)+v.slice(b);i.value=v;i.selectionStart=i.selectionEnd=a}
+  else{const ch=KB.shift&&k.length===1?k.toUpperCase():k;v=v.slice(0,a)+ch+v.slice(b);i.value=v;i.selectionStart=i.selectionEnd=a+ch.length;
+    if(KB.shift&&/[а-яё]/i.test(k)){KB.shift=false;renderKb()}
+    if(/[.?!]/.test(k)){KB.shift=true;renderKb()}}
+  i.dispatchEvent(new Event('input'));
+}
 /* ---------- public ---------- */
 function open(){if(!C.root)return;C.open=true;C.justOpened=true;C.root.hidden=false;render();markSeen()}
 function close(){if(!C.root)return;C.open=false;C.root.hidden=true;if(C.audio)C.audio.pause();if(C.rec)C.rec.stop()}
