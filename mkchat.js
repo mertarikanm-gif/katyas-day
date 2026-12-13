@@ -164,7 +164,7 @@ function build(){
   document.body.appendChild(r);
   applyTheme();
   r.addEventListener('click',onClick);
-  $('#mkcIn').addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(120,e.target.scrollHeight)+'px'});
+  $('#mkcIn').addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(120,e.target.scrollHeight)+'px';saveDraft()});
   $('#mkcIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&C.o.me!=='mila'){e.preventDefault();sendText()}});
   $('#mkcFile').addEventListener('change',onPhoto);
   $('#mkcKb').addEventListener('pointerdown',e=>{const k=e.target.closest('[data-k]');if(!k)return;e.preventDefault();kbPress(k.dataset.k)});
@@ -174,7 +174,8 @@ function build(){
   let lp=null;
   $('#mkcList').addEventListener('pointerdown',e=>{const m=e.target.closest('.mkc-m.me');if(!m)return;lp=setTimeout(()=>askDelete(m.dataset.id),650)});
   ['pointerup','pointerleave','pointercancel','scroll'].forEach(ev=>$('#mkcList').addEventListener(ev,()=>clearTimeout(lp),true));
-  document.addEventListener('visibilitychange',markSeen);
+  document.addEventListener('visibilitychange',()=>{markSeen();if(C.open)markOpen(true);const i=$('#mkcIn');if(i&&document.visibilityState==='hidden')LS.set(dKey(),i.value?i.value:null)});
+  window.addEventListener('pagehide',()=>{const i=$('#mkcIn');if(i)LS.set(dKey(),i.value?i.value:null);if(C.open)markOpen(true)});
   setupDraw();
 }
 function applyTheme(){
@@ -234,7 +235,7 @@ async function sendMedia(type,dataURL,extra){
   }catch(e){console.warn(e);toast(C.t.err)}
 }
 async function getMedia(id){if(C.media[id])return C.media[id];const s=await C.base.collection('medya').doc(id).get();const d=s.exists?s.data().data:'';C.media[id]=d;return d}
-function sendText(){const i=$('#mkcIn');const v=i.value.trim();if(!v)return;i.value='';i.style.height='auto';if(KB.on){KB.shift=true;renderKb()}sendMsg({type:'text',text:v.slice(0,2000)})}
+function sendText(){const i=$('#mkcIn');const v=i.value.trim();if(!v)return;i.value='';i.style.height='auto';clearTimeout(draftT);LS.set(dKey(),null);if(KB.on){KB.shift=true;renderKb()}sendMsg({type:'text',text:v.slice(0,2000)})}
 function askDelete(id){
   const m=C.msgs.find(x=>x.id===id);if(!m)return;
   document.querySelectorAll('.mkc-ask').forEach(x=>x.remove());
@@ -365,13 +366,22 @@ function kbPress(k){
     if(/[.?!]/.test(k)){KB.shift=true;renderKb()}}
   i.dispatchEvent(new Event('input'));
 }
+
+/* ---------- draft + open-state persistence ---------- */
+const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+const dKey=()=>'mkc.draft.'+C.o.me, oKey=()=>'mkc.open.'+C.o.me;
+let draftT=null;
+function saveDraft(){clearTimeout(draftT);draftT=setTimeout(()=>{const i=$('#mkcIn');if(i)LS.set(dKey(),i.value?i.value:null)},250)}
+function restoreDraft(){const i=$('#mkcIn');const d=LS.get(dKey());if(i&&d&&!i.value){i.value=d;i.style.height='auto';i.style.height=Math.min(120,i.scrollHeight)+'px'}}
+function markOpen(on){LS.set(oKey(),on?String(Date.now()):null)}
 /* ---------- public ---------- */
-function open(){if(!C.root)return;C.open=true;C.justOpened=true;C.root.hidden=false;render();markSeen()}
-function close(){if(!C.root)return;C.open=false;C.root.hidden=true;if(C.audio)C.audio.pause();if(C.rec)C.rec.stop()}
+function open(){if(!C.root)return;C.open=true;C.justOpened=true;C.root.hidden=false;restoreDraft();render();markSeen();markOpen(true)}
+function close(){if(!C.root)return;C.open=false;C.root.hidden=true;markOpen(false);if(C.audio)C.audio.pause();if(C.rec)C.rec.stop()}
 function init(opts){
   C.o=Object.assign({me:'mila',lang:'en',theme:'kid',night:false},opts||{});C.t=L[C.o.lang]||L.en;
   if(typeof firebase==='undefined'||!firebase.apps||!firebase.apps.length){console.warn('MKChat: firebase not ready');return}
-  C.db=firebase.firestore();build();
+  C.db=firebase.firestore();build();restoreDraft();
+  const wasOpen=+(LS.get(oKey())||0);if(wasOpen&&Date.now()-wasOpen<15*60*1000)setTimeout(open,300);
   firebase.auth().onAuthStateChanged(u=>{C.user=u||null;attach();render();badge()});
 }
 function setNight(n){if(!C.o)return;C.o.night=!!n;applyTheme()}
