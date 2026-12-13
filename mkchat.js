@@ -154,7 +154,7 @@ function build(){
      <label class="mkc-tool" aria-label="Photo">${ico.cam}<input type="file" accept="image/*" id="mkcFile" style="display:none"></label>
      <button class="mkc-tool" data-a="draw" aria-label="${esc(C.t.draw)}">${ico.draw}</button>
      ${C.o.ruKeyboard?'<button class="mkc-tool kbt" data-a="kb" aria-label="Russian keyboard">АБВ</button>':''}
-     <span class="mkc-rec" id="mkcRec" hidden><i></i><span id="mkcRecT">0:00</span> ${esc(C.t.tapStop)}</span>
+     <span class="mkc-rec" id="mkcRec" hidden style="display:none"><i></i><span id="mkcRecT">0:00</span> ${esc(C.t.tapStop)}</span>
      <textarea class="mkc-in" id="mkcIn" rows="1" placeholder="${esc(C.t.type)}"></textarea>
      <button class="mkc-tool mkc-send" data-a="send" aria-label="${esc(C.t.send)}">${ico.send}</button>
    </div>
@@ -286,7 +286,7 @@ async function toggleRec(){
 }
 function recUI(on){
   const b=C.root.querySelector('[data-a="mic"]');b.classList.toggle('mkc-mic-on',on);
-  $('#mkcRec').hidden=!on;$('#mkcIn').style.display=on?'none':'';
+  $('#mkcRec').hidden=!on;$('#mkcRec').style.display=on?'flex':'none';$('#mkcIn').style.display=on?'none':'';
   if(on)toggleKb(false);C.root.querySelectorAll('[data-a="stickers"],[data-a="draw"],[data-a="send"],[data-a="kb"],label.mkc-tool').forEach(x=>x.style.display=on?'none':'');
 }
 async function playVoice(id,btn){
