@@ -182,6 +182,7 @@ main{padding:4px 16px calc(var(--sab) + 110px)}
 <body>
 <header class="top">
   <h1 id="ttl">…</h1>
+  <button class="iconbtn" id="milaBtn" aria-label="Mila" style="position:relative"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 5h18v11H10l-5 4v-4H3z"/><path d="M12 13c-2.2-1.5-3.6-2.6-3.6-4a1.8 1.8 0 0 1 3.6-.4 1.8 1.8 0 0 1 3.6.4c0 1.4-1.4 2.5-3.6 4z" fill="currentColor" stroke="none"/></svg><span class="rb" id="milaBadge"></span></button>
   <button class="iconbtn" id="reqBtn" aria-label="Mert" style="position:relative;font-size:17px">📨<span class="rb" id="reqBadge"></span></button>
   <button class="iconbtn" id="langBtn" aria-label="Language">EN</button>
   <button class="iconbtn" id="setBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -196,6 +197,7 @@ main{padding:4px 16px calc(var(--sab) + 110px)}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script src="firebase-config.js"></script>
+<script src="mkchat.js"></script>
 <script>
 'use strict';
 /* ================= i18n ================= */
@@ -489,10 +491,10 @@ function render(){
   reqBadge();
   if(CL.on&&CL.ready&&!CL.user&&!S.skipCloud){
     document.getElementById('ttl').textContent=t('login');
-    v.innerHTML=vLogin();document.getElementById('fab').style.display='none';document.getElementById('reqBtn').style.display='none';
+    v.innerHTML=vLogin();document.getElementById('fab').style.display='none';document.getElementById('reqBtn').style.display='none';document.getElementById('milaBtn').style.display='none';
     document.getElementById('tabbar').style.display='none';return;
   }
-  document.getElementById('tabbar').style.display='flex';document.getElementById('reqBtn').style.display='grid';
+  document.getElementById('tabbar').style.display='flex';document.getElementById('reqBtn').style.display='grid';document.getElementById('milaBtn').style.display='grid';
   v.innerHTML=({today:vToday,week:vWeek,all:vAll,lessons:vLessons,holidays:vHolidays})[VIEW]();
   document.getElementById('fab').style.display=(VIEW==='all'&&FILTER==='family')?'none':'grid';
 }
@@ -892,6 +894,7 @@ function cloudInit(){
   if(typeof firebase==='undefined'||!window.IZO_FIREBASE||!window.IZO_FIREBASE.apiKey){CL.ready=true;return}
   try{if(!firebase.apps.length)firebase.initializeApp(window.IZO_FIREBASE)}catch(e){CL.ready=true;return}
   CL.on=true;CL.db=firebase.firestore();
+  try{if(window.MKChat)MKChat.init({me:'katya',lang:S.lang==='ru'?'ru':'en',theme:'app',onUnread:n=>{const b=document.getElementById('milaBadge');if(b){b.textContent=n>9?'9+':String(n);b.classList.toggle('on',n>0)}}});if(/[?&]chat=mila/.test(location.search))setTimeout(()=>{if(window.MKChat)MKChat.open()},900)}catch(e){console.warn('chat',e)}
   try{CL.db.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
   firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(()=>{});
   firebase.auth().onAuthStateChanged(u=>{
@@ -1090,7 +1093,8 @@ function toast(msg,undo){
 /* ================= events ================= */
 document.getElementById('tabbar').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;
   VIEW=b.dataset.tab;if(VIEW==='week')WEEK=null;render();window.scrollTo(0,0)});
-document.getElementById('langBtn').onclick=()=>{S.lang=S.lang==='ru'?'en':'ru';save();render()};
+document.getElementById('langBtn').onclick=()=>{S.lang=S.lang==='ru'?'en':'ru';save();render();if(window.MKChat)MKChat.setLang(S.lang==='ru'?'ru':'en')};
+document.getElementById('milaBtn').onclick=()=>{if(needLogin())return;if(window.MKChat)MKChat.open()};
 document.getElementById('setBtn').onclick=settingsSheet;
 document.getElementById('reqBtn').onclick=()=>{if(needLogin())return;reqsSheet()};
 document.getElementById('fab').onclick=()=>{
