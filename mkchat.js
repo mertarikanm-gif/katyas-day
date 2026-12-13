@@ -11,12 +11,12 @@ const L={
       draw:'Draw',clear:'Clear',undo:'Undo',sendDraw:'Send drawing',cancel:'Cancel',del:'Delete this message?',yes:'Delete',no:'Keep',
       signin:'Ask a grown-up to sign in (Settings → Messages).',signinK:'Sign in to Katya’s Day to use the chat.',
       empty:'Say hello! Send a sticker, a voice message or a drawing.',big:'This is too big to send.',noMic:'The microphone is not allowed.',
-      today:'Today',yesterday:'Yesterday',voice:'Voice message',photo:'Photo',drawing:'Drawing',err:'Could not send. Check the internet.',loading:'Loading…'},
+      today:'Today',yesterday:'Yesterday',fxTitle:'Pick a funny voice',sendV:'Send',delV:'Delete',fx_normal:'Normal',fx_robot:'Robot',fx_deep:'Deep voice',fx_high:'Squeaky',fx_chip:'Chipmunk',fx_monster:'Monster',fx_echo:'Echo',voice:'Voice message',photo:'Photo',drawing:'Drawing',err:'Could not send. Check the internet.',loading:'Loading…'},
   ru:{title:'Мама',titleK:'Мила',type:'Сообщение…',send:'Отправить',stickers:'Стикеры',rec:'Запись…',tapStop:'Нажми, чтобы отправить',
       draw:'Рисовать',clear:'Очистить',undo:'Назад',sendDraw:'Отправить рисунок',cancel:'Отмена',del:'Удалить сообщение?',yes:'Удалить',no:'Оставить',
       signin:'Попроси взрослого войти (Настройки → Сообщения).',signinK:'Войдите в Katya’s Day, чтобы открыть чат.',
       empty:'Напишите Миле! Стикер, голосовое или рисунок.',big:'Слишком большой файл.',noMic:'Нет доступа к микрофону.',
-      today:'Сегодня',yesterday:'Вчера',voice:'Голосовое',photo:'Фото',drawing:'Рисунок',err:'Не отправилось. Проверьте интернет.',loading:'Загрузка…'}
+      today:'Сегодня',yesterday:'Вчера',fxTitle:'Выбери смешной голос',sendV:'Отправить',delV:'Удалить',fx_normal:'Обычный',fx_robot:'Робот',fx_deep:'Низкий',fx_high:'Писклявый',fx_chip:'Бурундук',fx_monster:'Монстр',fx_echo:'Эхо',voice:'Голосовое',photo:'Фото',drawing:'Рисунок',err:'Не отправилось. Проверьте интернет.',loading:'Загрузка…'}
 };
 /* original sticker set (viewBox 0 0 100 100) */
 const ST={
@@ -96,6 +96,19 @@ const CSS=`
 .mkc-kb .f{max-width:110px;flex:1.6 1 0;background:var(--mkc-chip);font-size:calc(var(--mkc-key) * .36)}
 .mkc-kb .f.on{background:var(--mkc-me);color:#fff}
 .mkc-tool.kbt{font-weight:800;font-size:calc(var(--mkc-btn) * .3);letter-spacing:-.02em}
+.mkc-vr{border-top:1px solid var(--mkc-line);background:var(--mkc-bar);padding:12px 14px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+.mkc-vr b{font-family:var(--mkc-hfont);font-size:calc(var(--mkc-fs) * 1.05)}
+.mkc-vr .fx{display:flex;flex-wrap:wrap;gap:8px}
+.mkc-vr .fx button{padding:10px 16px;border-radius:999px;background:var(--mkc-chip);font-weight:700;font-size:calc(var(--mkc-fs) * .85);display:flex;align-items:center;gap:8px}
+.mkc-vr .fx button svg{width:22px;height:22px}
+.mkc-vr .fx button.on{background:var(--mkc-me);color:#fff}
+.mkc-vr .act{display:flex;gap:10px;align-items:center}
+.mkc-vr .act button{padding:12px 20px;border-radius:16px;font-weight:700;font-size:var(--mkc-fs)}
+.mkc-vr .pv{width:calc(var(--mkc-btn) * 1.1);height:calc(var(--mkc-btn) * 1.1);border-radius:50%;background:var(--mkc-me);color:#fff;display:grid;place-items:center;padding:0!important}
+.mkc-vr .pv svg{width:40%;height:40%}
+.mkc-vr .del{background:var(--mkc-chip)}
+.mkc-vr .snd{background:var(--mkc-me);color:#fff;margin-left:auto}
+.mkc-fxl{font-size:12px;font-weight:700;opacity:.85;margin-left:4px;white-space:nowrap}
 .mkc-rec{display:flex;align-items:center;gap:12px;flex:1;font-size:var(--mkc-fs);color:#E0454F;font-weight:700}
 .mkc-rec i{width:14px;height:14px;border-radius:50%;background:#E0454F;animation:mkcp 1s infinite}
 @keyframes mkcp{50%{opacity:.3}}
@@ -159,6 +172,7 @@ function build(){
      <button class="mkc-tool mkc-send" data-a="send" aria-label="${esc(C.t.send)}">${ico.send}</button>
    </div>
    <div class="mkc-kb" id="mkcKb" hidden></div>
+   <div class="mkc-vr" id="mkcVr" hidden></div>
    <div class="mkc-ov" id="mkcView" hidden><img alt=""></div>
    <div class="mkc-dr" id="mkcDraw" hidden><div class="tb" id="mkcDrTb"></div><div class="cv"><canvas id="mkcCv" width="1200" height="800"></canvas></div></div>`;
   document.body.appendChild(r);
@@ -188,7 +202,9 @@ function applyTheme(){
 
 function onClick(e){
   const st=e.target.closest('[data-st]');if(st){sendMsg({type:'sticker',sticker:st.dataset.st});$('#mkcPan').hidden=true;tool('stickers',false);return}
-  const pl=e.target.closest('[data-play]');if(pl){playVoice(pl.dataset.play,pl);return}
+  const fxb=e.target.closest('[data-fx]');if(fxb&&REV){REV.fx=fxb.dataset.fx;C.root.querySelectorAll('#mkcVr [data-fx]').forEach(b=>b.classList.toggle('on',b===fxb));previewRev(C.root.querySelector('[data-rv="play"]'));return}
+  const rv=e.target.closest('[data-rv]');if(rv&&REV){const a=rv.dataset.rv;if(a==='play')previewRev(rv);else if(a==='del')closeReview();else if(a==='send'){const r=REV;closeReview();sendMedia('voice',r.url,{dur:r.dur,fx:r.fx})}return}
+  const pl=e.target.closest('[data-play]');if(pl){playVoice(pl.dataset.play,pl,pl.dataset.fx);return}
   const im=e.target.closest('[data-full]');if(im){openFull(im.dataset.full,im.src);return}
   const a=e.target.closest('[data-a]');if(!a)return;
   const act=a.dataset.a;
@@ -259,7 +275,7 @@ function render(){
     const me=m.from===C.o.me;let body='';
     if(m.type==='sticker')body=svg(m.sticker,'mkc-st');
     else if(m.type==='voice'){const bars=Array.from({length:22},(_,i)=>`<i style="height:${20+Math.abs(Math.sin(i*1.7+(m.tsLocal%7)))*80}%"></i>`).join('');
-      body=`<div class="mkc-b mkc-v"><button class="pb" data-play="${esc(m.mediaId)}">${ico.play}</button><span class="wave">${bars}</span><span class="d">${Math.round(m.dur||0)}s</span></div>`}
+      body=`<div class="mkc-b mkc-v"><button class="pb" data-play="${esc(m.mediaId)}" data-fx="${esc(m.fx||'normal')}">${ico.play}</button><span class="wave">${bars}</span><span class="d">${Math.round(m.dur||0)}s</span>${m.fx&&m.fx!=='normal'?`<span class="mkc-fxl">${esc(C.t['fx_'+m.fx]||'')}</span>`:''}</div>`}
     else if(m.type==='photo'||m.type==='draw')body=`<img class="mkc-img" src="${esc(m.thumb||'')}" data-full="${esc(m.mediaId)}" alt="${esc(m.type==='draw'?C.t.drawing:C.t.photo)}">`;
     else body=`<div class="mkc-b">${esc(m.text)}</div>`;
     h+=`<div class="mkc-m${me?' me':''}" data-id="${esc(m.id)}">${body}<span class="mkc-t">${fmtTime(m.tsLocal||Date.now())}</span></div>`;
@@ -282,7 +298,7 @@ async function toggleRec(){
   rec.onstop=async()=>{clearInterval(tick);stream.getTracks().forEach(t=>t.stop());C.rec=null;recUI(false);
     const dur=(Date.now()-t0)/1000;if(dur<0.8)return;
     const blob=new Blob(chunks,{type:rec.mimeType||type||'audio/mp4'});
-    const url=await blobToURL(blob);sendMedia('voice',url,{dur:Math.min(30,dur)})};
+    const url=await blobToURL(blob);openReview(url,Math.min(30,dur))};
   rec.start(250);recUI(true);
 }
 function recUI(on){
@@ -290,14 +306,49 @@ function recUI(on){
   $('#mkcRec').hidden=!on;$('#mkcRec').style.display=on?'flex':'none';$('#mkcIn').style.display=on?'none':'';
   if(on)toggleKb(false);C.root.querySelectorAll('[data-a="stickers"],[data-a="draw"],[data-a="send"],[data-a="kb"],label.mkc-tool').forEach(x=>x.style.display=on?'none':'');
 }
-async function playVoice(id,btn){
-  if(C.audio&&C.playing===id){C.audio.pause();return}
-  if(C.audio){C.audio.pause()}
-  const a=new Audio();C.audio=a;C.playing=id;a.setAttribute('playsinline','');
-  btn.innerHTML=ico.pause;
+async function playVoice(id,btn,fx){
+  const was=C.playing===id&&C.lastBtn===btn;
+  stopAll();
+  if(was){C.playing=null;return}
   const reset=()=>{btn.innerHTML=ico.play;if(C.playing===id)C.playing=null};
-  a.onended=reset;a.onpause=reset;
-  try{a.src=await getMedia(id);await a.play()}catch(e){reset()}
+  btn.innerHTML=ico.pause;C.playing=id;C.lastBtn=btn;
+  const ctx=actx();let url='';
+  try{url=await getMedia(id);C.fxp=await playFx(ctx,url,fx||'normal',reset,id);return}catch(e){console.warn('webaudio',e)}
+  /* fallback: plain audio element (no effect) */
+  const a=new Audio();C.audio=a;a.setAttribute('playsinline','');a.onended=reset;a.onpause=reset;
+  try{a.src=url||await getMedia(id);await a.play()}catch(e){reset()}
+}
+function stopAll(){if(C.audio){try{C.audio.pause()}catch(e){}C.audio=null}if(C.fxp){try{C.fxp.stop()}catch(e){}C.fxp=null}}
+/* ---------- voice effects (applied at playback, Web Audio) ---------- */
+const FX=[['normal','<path d="M12 4v16M8 8v8M16 8v8M4 11v2M20 11v2"/>'],['robot','<rect x="5" y="7" width="14" height="12" rx="2"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/>'],['deep','<path d="M4 6l8 12 8-12"/>'],['high','<path d="M4 18l8-12 8 12"/>'],['chip','<circle cx="12" cy="13" r="7"/><circle cx="7" cy="6" r="2.5"/><circle cx="17" cy="6" r="2.5"/><path d="M10 15q2 2 4 0"/>'],['monster','<path d="M5 20V9a7 7 0 0 1 14 0v11l-3-2-2 2-2-2-2 2-2-2z"/><path d="M9 10h.01M15 10h.01"/>'],['echo','<path d="M4 12h3M9 8v8M13 5v14M17 8v8M20 11v2"/>']];
+let AC=null;const BUF={};
+function actx(){AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}
+function decodeURL(ctx,url){return fetch(url).then(r=>r.arrayBuffer()).then(ab=>new Promise((ok,no)=>{const p=ctx.decodeAudioData(ab,ok,no);if(p&&p.then)p.then(ok,no)}))}
+async function playFx(ctx,url,fx,onend,key){
+  const buf=BUF[key]||(BUF[key]=await decodeURL(ctx,url));
+  const src=ctx.createBufferSource();src.buffer=buf;let out=ctx.destination;const nodes=[];
+  const rate={deep:.72,high:1.32,chip:1.75,monster:.58}[fx];if(rate)src.playbackRate.value=rate;
+  if(fx==='robot'){const g=ctx.createGain();g.gain.value=0;const o=ctx.createOscillator();o.type='square';o.frequency.value=48;const og=ctx.createGain();og.gain.value=1;o.connect(og).connect(g.gain);
+    const d=ctx.createDelay();d.delayTime.value=.012;const fb=ctx.createGain();fb.gain.value=.5;src.connect(g);g.connect(out);g.connect(d);d.connect(fb).connect(d);d.connect(out);o.start();nodes.push(o)}
+  else if(fx==='monster'){const ws=ctx.createWaveShaper();const n=1024,c=new Float32Array(n);for(let i=0;i<n;i++){const x=i*2/n-1;c[i]=Math.tanh(x*3)}ws.curve=c;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1800;src.connect(ws).connect(lp).connect(out)}
+  else if(fx==='echo'){const d=ctx.createDelay(1);d.delayTime.value=.28;const fb=ctx.createGain();fb.gain.value=.45;src.connect(out);src.connect(d);d.connect(fb).connect(d);d.connect(out)}
+  else src.connect(out);
+  src.onended=()=>{nodes.forEach(n=>{try{n.stop()}catch(e){}});onend&&onend()};
+  src.start();
+  return{stop(){try{src.onended=null;src.stop()}catch(e){}nodes.forEach(n=>{try{n.stop()}catch(e){}});onend&&onend()}};
+}
+let REV=null;
+function openReview(url,dur){
+  REV={url,dur,fx:'normal'};const p=$('#mkcVr');
+  p.innerHTML=`<b>${esc(C.t.fxTitle)}</b><div class="fx">${FX.map(([k,ic])=>`<button data-fx="${k}" class="${k==='normal'?'on':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>${esc(C.t['fx_'+k])}</button>`).join('')}</div>
+   <div class="act"><button class="pv" data-rv="play">${ico.play}</button><span>${Math.round(dur)}s</span><button class="del" data-rv="del">${esc(C.t.delV)}</button><button class="snd" data-rv="send">${ico.send.replace('<svg','<svg width="18" height="18" style="vertical-align:-3px;margin-right:6px"')}${esc(C.t.sendV)}</button></div>`;
+  p.hidden=false;$('#mkcBar').style.display='none';$('#mkcPan').hidden=true;toggleKb(false);setTimeout(scrollEnd,30);
+}
+function closeReview(){stopAll();REV=null;$('#mkcVr').hidden=true;$('#mkcBar').style.display='flex'}
+async function previewRev(btn){
+  if(!REV)return;stopAll();const ctx=actx();
+  btn.innerHTML=ico.pause;const reset=()=>{btn.innerHTML=ico.play};
+  try{C.fxp=await playFx(ctx,REV.url,REV.fx,reset,'rev:'+REV.url.length)}catch(e){const a=new Audio(REV.url);a.setAttribute('playsinline','');C.audio=a;a.onended=reset;a.onpause=reset;a.play().catch(reset)}
 }
 
 /* ---------- photo ---------- */
@@ -376,7 +427,7 @@ function restoreDraft(){const i=$('#mkcIn');const d=LS.get(dKey());if(i&&d&&!i.v
 function markOpen(on){LS.set(oKey(),on?String(Date.now()):null)}
 /* ---------- public ---------- */
 function open(){if(!C.root)return;C.open=true;C.justOpened=true;C.root.hidden=false;restoreDraft();render();markSeen();markOpen(true)}
-function close(){if(!C.root)return;C.open=false;C.root.hidden=true;markOpen(false);if(C.audio)C.audio.pause();if(C.rec)C.rec.stop()}
+function close(){if(!C.root)return;C.open=false;C.root.hidden=true;markOpen(false);stopAll();if(REV)closeReview();if(C.rec)C.rec.stop()}
 function init(opts){
   C.o=Object.assign({me:'mila',lang:'en',theme:'kid',night:false},opts||{});C.t=L[C.o.lang]||L.en;
   if(typeof firebase==='undefined'||!firebase.apps||!firebase.apps.length){console.warn('MKChat: firebase not ready');return}
