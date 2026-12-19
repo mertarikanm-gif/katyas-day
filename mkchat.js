@@ -58,6 +58,7 @@ const CSS=`
 .mkc-h b{font-size:var(--mkc-hs);flex:1;font-family:var(--mkc-hfont)}
 .mkc-h .x{width:44px;height:44px;border-radius:50%;background:var(--mkc-chip);display:grid;place-items:center}
 .mkc-h .x svg{width:20px;height:20px}
+.mkc-h .x.q{width:auto;border-radius:22px;padding:0 16px;font-weight:700;font-size:15px}
 .mkc-list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 16px 8px;display:flex;flex-direction:column;gap:6px}
 .mkc-day{align-self:center;font-size:13px;color:var(--mkc-soft);background:var(--mkc-chip);padding:3px 12px;border-radius:12px;margin:8px 0 4px}
 .mkc-m{max-width:min(72%,520px);display:flex;flex-direction:column;align-self:flex-start}
@@ -158,7 +159,7 @@ function build(){
   if(!document.getElementById('mkc-css')){const s=document.createElement('style');s.id='mkc-css';s.textContent=CSS;document.head.appendChild(s)}
   const r=document.createElement('div');r.className='mkc';r.hidden=true;C.root=r;
   const title=C.o.me==='mila'?C.t.title:C.t.titleK;
-  r.innerHTML=`<div class="mkc-h"><span class="av">${esc(title.charAt(0))}</span><b>${esc(title)}</b><button class="x" data-a="close" aria-label="Close">${ico.close}</button></div>
+  r.innerHTML=`<div class="mkc-h"><span class="av">${esc(title.charAt(0))}</span><b>${esc(title)}</b>${C.o.me==='katya'?`<button class="x q" data-a="kquiz" aria-label="Quiz">${C.t.quizBtn||'Quiz'}</button>`:''}<button class="x" data-a="close" aria-label="Close">${ico.close}</button></div>
    <div class="mkc-list" id="mkcList"></div>
    <div class="mkc-pan" id="mkcPan" hidden>${ORDER.map(k=>`<button data-st="${k}" aria-label="${k}">${svg(k)}</button>`).join('')}</div>
    <div class="mkc-bar" id="mkcBar">
@@ -209,6 +210,7 @@ function onClick(e){
   const a=e.target.closest('[data-a]');if(!a)return;
   const act=a.dataset.a;
   if(act==='close')close();
+  else if(act==='kquiz'){if(window.KQuiz)KQuiz.open(C.o.lang)}
   else if(act==='stickers'){const p=$('#mkcPan');p.hidden=!p.hidden;tool('stickers',!p.hidden);if(!p.hidden)toggleKb(false)}
   else if(act==='send')sendText();
   else if(act==='mic')toggleRec();
@@ -437,5 +439,6 @@ function init(opts){
 }
 function setNight(n){if(!C.o)return;C.o.night=!!n;applyTheme()}
 function setLang(l){if(!C.o)return;C.o.lang=l;C.t=L[l]||L.en;if(C.root){const wasOpen=C.open;C.root.remove();const d=document.getElementById('mkcDraw');if(d)d.remove();C.root=null;build();render();if(wasOpen)open()}}
-window.MKChat={init,open,close,setNight,setLang,stickers:ST};
+async function sendExt(text){if(!C.user||!C.base)throw new Error('no user');await C.base.collection('mesajlar').add({from:C.o.me,uid:C.user.uid,tsLocal:Date.now(),ts:firebase.firestore.FieldValue.serverTimestamp(),type:'text',text:String(text).slice(0,2000)})}
+window.MKChat={init,open,close,setNight,setLang,stickers:ST,send:sendExt,ready:()=>!!C.user};
 })();
