@@ -222,7 +222,7 @@ function tool(name,on){const b=C.root.querySelector(`[data-a="${name}"]`);if(b)b
 /* ---------- data ---------- */
 function attach(){
   detach();
-  if(!C.user)return;
+  if(!C.user||C.paused)return;
   C.base=C.db.collection('aile').doc('mila-katya');
   C.unsubs.push(C.base.collection('mesajlar').orderBy('tsLocal','desc').limit(150).onSnapshot(s=>{
     C.msgs=s.docs.map(d=>Object.assign({id:d.id},d.data())).reverse();render();badge();if(C.open)markSeen();
@@ -439,6 +439,6 @@ function init(opts){
 }
 function setNight(n){if(!C.o)return;C.o.night=!!n;applyTheme()}
 function setLang(l){if(!C.o)return;C.o.lang=l;C.t=L[l]||L.en;if(C.root){const wasOpen=C.open;C.root.remove();const d=document.getElementById('mkcDraw');if(d)d.remove();C.root=null;build();render();if(wasOpen)open()}}
-async function sendExt(text){if(!C.user||!C.base)throw new Error('no user');await C.base.collection('mesajlar').add({from:C.o.me,uid:C.user.uid,tsLocal:Date.now(),ts:firebase.firestore.FieldValue.serverTimestamp(),type:'text',text:String(text).slice(0,2000)})}
-window.MKChat={init,open,close,setNight,setLang,stickers:ST,send:sendExt,ready:()=>!!C.user};
+async function sendExt(text){const base=C.base||(C.db&&C.db.collection('aile').doc('mila-katya'));if(!C.user||!base)throw new Error('no user');await base.collection('mesajlar').add({from:C.o.me,uid:C.user.uid,tsLocal:Date.now(),ts:firebase.firestore.FieldValue.serverTimestamp(),type:'text',text:String(text).slice(0,2000)})}
+window.MKChat={init,open,close,setNight,setLang,stickers:ST,send:sendExt,ready:()=>!!C.user,pause:()=>{C.paused=true;detach()},resume:()=>{if(!C.paused)return;C.paused=false;attach()}};
 })();
