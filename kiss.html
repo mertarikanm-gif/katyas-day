@@ -83,6 +83,28 @@ function muah(){const a=ac();if(!a)return;const t=a.currentTime+.01;
 function pop(){const a=ac();if(!a)return;const t=a.currentTime+.01;[880,1320].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.setValueAtTime(f,t+i*.06);o.frequency.exponentialRampToValueAtTime(f*1.5,t+i*.06+.12);g.gain.setValueAtTime(.0001,t+i*.06);g.gain.exponentialRampToValueAtTime(.18,t+i*.06+.02);g.gain.exponentialRampToValueAtTime(.0001,t+i*.06+.2);o.connect(g);g.connect(a.destination);o.start(t+i*.06);o.stop(t+i*.06+.22)})}
 function chime(){const a=ac();if(!a)return;let t=a.currentTime+.02;[523.25,659.25,783.99,1046.5,1318.5].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.2,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.5);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+.55);t+=.11})}
 
+function SND(a){
+ const noise=(len)=>{const b=a.createBuffer(1,Math.floor(a.sampleRate*len),a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b};
+ const env=(g,t,pts)=>{g.gain.setValueAtTime(0,t);pts.forEach(([dt,v,lin])=>lin?g.gain.linearRampToValueAtTime(v,t+dt):g.gain.exponentialRampToValueAtTime(Math.max(v,.0001),t+dt))};
+ // dudak "şap": hızla düşen ton + tıkırtı
+ function smack(t,f0,f1,vol,len){len=len||.045;const o=a.createOscillator();o.type='sine';o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+len);
+   const g=a.createGain();env(g,t,[[.003,vol,1],[len,.001]]);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+len+.02);
+   const n=a.createBufferSource();n.buffer=noise(.03);const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=2500;const ng=a.createGain();env(ng,t,[[.002,vol*.6,1],[.025,.001]]);n.connect(hp);hp.connect(ng);ng.connect(a.destination);n.start(t)}
+ function breath(t,len,vol,fc){const n=a.createBufferSource();n.buffer=noise(len+.05);const bp=a.createBiquadFilter();bp.type='bandpass';bp.frequency.value=fc||900;bp.Q.value=.8;const g=a.createGain();env(g,t,[[.04,vol,1],[len,.001]]);n.connect(bp);bp.connect(g);g.connect(a.destination);n.start(t)}
+ function vowel(t,len,f0,f1,vol){const o=a.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(f0,t);o.frequency.linearRampToValueAtTime(f0*1.12,t+len*.25);o.frequency.exponentialRampToValueAtTime(f1,t+len);
+   const v=a.createOscillator(),vg=a.createGain();v.frequency.value=6;vg.gain.value=f0*.02;v.connect(vg);vg.connect(o.frequency);v.start(t);v.stop(t+len);
+   const out=a.createGain();env(out,t,[[.06,vol,1],[len*.6,vol*.8,1],[len,.001]]);
+   [[800,6,1],[1250,6,.6],[2600,8,.25]].forEach(([f,q,gn])=>{const b=a.createBiquadFilter();b.type='bandpass';b.frequency.value=f;b.Q.value=q;const g=a.createGain();g.gain.value=gn*4;o.connect(b);b.connect(g);g.connect(out)});
+   out.connect(a.destination);o.start(t);o.stop(t+len+.02)}
+ function hum(t,len,f,vol){const o=a.createOscillator();o.type='triangle';o.frequency.value=f;const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=380;const g=a.createGain();env(g,t,[[.03,vol,1],[len,.001]]);o.connect(lp);lp.connect(g);g.connect(a.destination);o.start(t);o.stop(t+len+.02)}
+ return{
+  A:t=>{smack(t,1700,380,.55);smack(t+.085,1500,340,.45);breath(t+.1,.25,.12,1100)},
+  B:t=>{hum(t,.16,170,.25);smack(t+.15,1400,320,.5,.04);vowel(t+.17,.55,230,170,.32);breath(t+.18,.5,.05,1300)},
+  C:t=>{[0,.17,.34].forEach((d,i)=>{smack(t+d,2200-i*150,520,.42,.035);vowel(t+d+.02,.12,330-i*20,280,.14)})}
+ }}
+
+const LIP_SND='A';
+function lipKiss(){const a=ac();if(!a)return;SND(a)[LIP_SND](a.currentTime+.01)}
 /* efektler */
 function fx(cls,html,x,y,vars,ms){const e=document.createElement('div');e.className='fx '+cls;e.innerHTML=html;e.style.setProperty('--x',x+'px');e.style.setProperty('--y',y+'px');for(const k in vars)e.style.setProperty(k,vars[k]);document.body.appendChild(e);setTimeout(()=>e.remove(),ms||1300)}
 const HC=['#E8435A','#FF7AA2','#FFB3C7','#FF4D6D'];
@@ -93,13 +115,15 @@ function toImg(cx,cy){const b=pw.getBoundingClientRect();return{x:(cx-b.left)/b.
 function tap(cx,cy){ac();
   fx('kiss',KISS,cx,cy,{'--r':(Math.random()*30-15)+'deg','--dx':(Math.random()*40-20)+'px'},1200);
   const p=toImg(cx,cy);
+  const onLips=(()=>{const lx=(p.x-LIPS.x)/LIPS.rx,ly=(p.y-LIPS.y)/LIPS.ry;return lx*lx+ly*ly<=1.15})();
+  if(!onLips)muah();
   const lx=(p.x-LIPS.x)/LIPS.rx,ly=(p.y-LIPS.y)/LIPS.ry;
-  if(lx*lx+ly*ly<=1.15){muah();fx('muah','Muah!',cx,cy-20,{},1300);hearts(cx,cy,10);return}
+  if(onLips){lipKiss();fx('muah','Muah!',cx,cy-20,{},1300);hearts(cx,cy,10);return}
   let hit=null,bd=1e9;for(const s of sores){if(s.gone)continue;const d=Math.hypot(p.x-s.x,p.y-s.y)*p.s;if(d<Math.max(30,s.r*p.s*2.6)&&d<bd){bd=d;hit=s}}
   if(hit){hit.gone=true;hit.el.classList.add('gone');setTimeout(()=>hit.el.style.display='none',500);const b=pw.getBoundingClientRect();sparks(b.left+hit.x/W*b.width,b.top+hit.y/H*b.height);pop();left--;upd();
     if(left===0)setTimeout(finish,700)}
   else hearts(cx,cy,3)}
-function finish(){chime();setTimeout(muah,650);$('end').classList.add('on');for(let i=0;i<34;i++){const e=document.createElement('div');e.className='rain';e.innerHTML=HEART(HC[i%4]);e.style.left=(Math.random()*100)+'vw';e.style.animationDuration=(2.4+Math.random()*2.2)+'s';e.style.animationDelay=(Math.random()*1.5)+'s';e.style.setProperty('--r',(Math.random()*400-200)+'deg');document.body.appendChild(e);setTimeout(()=>e.remove(),6500)}}
+function finish(){chime();setTimeout(lipKiss,650);$('end').classList.add('on');for(let i=0;i<34;i++){const e=document.createElement('div');e.className='rain';e.innerHTML=HEART(HC[i%4]);e.style.left=(Math.random()*100)+'vw';e.style.animationDuration=(2.4+Math.random()*2.2)+'s';e.style.animationDelay=(Math.random()*1.5)+'s';e.style.setProperty('--r',(Math.random()*400-200)+'deg');document.body.appendChild(e);setTimeout(()=>e.remove(),6500)}}
 $('again').addEventListener('click',e=>{e.stopPropagation();$('end').classList.remove('on');place()});
 document.addEventListener('pointerdown',e=>{if($('end').classList.contains('on'))return;tap(e.clientX,e.clientY)},{passive:true});
 document.addEventListener('gesturestart',e=>e.preventDefault());
