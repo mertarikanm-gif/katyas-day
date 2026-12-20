@@ -54,10 +54,11 @@ html,body{margin:0;height:100%;min-height:520px;background:#2A0F1E;color:#fff;fo
 (function(){
 'use strict';
 const RU=/^ru/i.test(navigator.language||'');
+const SND_HINT=RU?'🔊 Включи звук':'🔊 Turn the sound on';
 const T=RU?{t1:'Зацелуй все болячки! 💋',t2:'Нажимай пальцем — каждое касание это поцелуй',left:n=>'Осталось: '+n,e1:'Всё прошло! 💋',e2:'Люблю тебя — Мерт ❤',again:'Ещё раз',nokey:'Ссылка неполная. Открой её из сообщения Мерта.'}
               :{t1:'Kiss away all the boo-boos! 💋',t2:'Tap with your finger — every touch is a kiss',left:n=>'Left: '+n,e1:'All better! 💋',e2:'I love you — Mert ❤',again:'Play again',nokey:'This link is incomplete. Please open it from Mert\'s message.'};
 const $=id=>document.getElementById(id);
-$('t1').textContent=T.t1;$('t2').textContent=T.t2;$('e1').textContent=T.e1;$('e2').textContent=T.e2;$('again').textContent=T.again;
+$('t1').textContent=T.t1;$('t2').textContent=T.t2+' · '+SND_HINT;setTimeout(()=>{$('t2').textContent=T.t2},6000);$('e1').textContent=T.e1;$('e2').textContent=T.e2;$('again').textContent=T.again;
 
 /* fotoğraf koordinatları (377x404) */
 const W=377,H=404;
@@ -71,10 +72,16 @@ const SPARK='<svg viewBox="0 0 16 16"><path d="M8 0l2 6 6 2-6 2-2 6-2-6-6-2 6-2z
 
 const pw=$('pw');let sores=[],left=0;
 function place(){sores.forEach(s=>s.el.remove());sores=SORES.map(([x,y,r])=>{const el=document.createElement('div');el.className='sore';el.style.left=(x/W*100)+'%';el.style.top=(y/H*100)+'%';el.style.width=(r*5.2/W*100)+'%';el.style.aspectRatio='1';el.innerHTML=SORE_SVG(r);pw.appendChild(el);return{x,y,r,el,gone:false}});left=sores.length;upd()}
+function fit(){const vh=window.innerHeight,vw=window.innerWidth;let w=Math.min(vw-12,(vh-150)*.933,640);w=Math.max(280,w);pw.style.width=w+'px';pw.style.height=(w*H/W)+'px'}
+window.addEventListener('resize',fit);window.addEventListener('orientationchange',()=>setTimeout(fit,300));fit();
 function upd(){$('left').textContent=T.left(left)}
 
 /* ses */
-let AC=null;
+let AC=null,unlocked=false;
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+function unlock(){const a=ac();if(!a)return;try{if(a.state!=='running')a.resume();if(!unlocked){const b=a.createBuffer(1,1,22050),s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start(0);unlocked=true}}catch(e){}}
+['touchend','click','pointerup'].forEach(ev=>document.addEventListener(ev,unlock,{passive:true}));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')unlocked=false});
 function ac(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}return AC}
 function muah(){const a=ac();if(!a)return;const t=a.currentTime+.01;
   // dudak şapırtısı
@@ -141,6 +148,8 @@ function finish(){chime();setTimeout(lipKiss,650);$('end').classList.add('on');f
 $('again').addEventListener('click',e=>{e.stopPropagation();$('end').classList.remove('on');$('eyes').classList.remove('on');place()});
 document.addEventListener('pointerdown',e=>{if($('end').classList.contains('on'))return;tap(e.clientX,e.clientY)},{passive:true});
 document.addEventListener('gesturestart',e=>e.preventDefault());
+document.addEventListener('touchmove',e=>{e.preventDefault()},{passive:false});
+let lastT=0;document.addEventListener('touchend',e=>{if(e.target.closest&&e.target.closest('button'))return;const n=Date.now();if(n-lastT<350)e.preventDefault();lastT=n},{passive:false});
 
 /* şifreli fotoğrafı aç */
 function b64u(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
