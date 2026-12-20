@@ -8,12 +8,12 @@
 'use strict';
 const L={
   en:{title:'Mama',titleK:'Mila',type:'Write a message…',send:'Send',stickers:'Stickers',rec:'Recording…',tapStop:'Tap to send',
-      draw:'Draw',clear:'Clear',undo:'Undo',sendDraw:'Send drawing',cancel:'Cancel',del:'Delete this message?',yes:'Delete',no:'Keep',
+      draw:'Draw',clear:'Clear',undo:'Undo',eraser:'Eraser',sendDraw:'Send drawing',cancel:'Cancel',del:'Delete this message?',yes:'Delete',no:'Keep',
       signin:'Ask a grown-up to sign in (Settings → Messages).',signinK:'Sign in to Katya’s Day to use the chat.',
       empty:'Say hello! Send a sticker, a voice message or a drawing.',big:'This is too big to send.',noMic:'The microphone is not allowed.',
       today:'Today',yesterday:'Yesterday',fxTitle:'Pick a funny voice',sendV:'Send',delV:'Delete',fx_normal:'Normal',fx_robot:'Robot',fx_deep:'Deep voice',fx_high:'Squeaky',fx_chip:'Chipmunk',fx_monster:'Monster',fx_echo:'Echo',voice:'Voice message',photo:'Photo',drawing:'Drawing',err:'Could not send. Check the internet.',loading:'Loading…'},
   ru:{title:'Мама',titleK:'Мила',type:'Сообщение…',send:'Отправить',stickers:'Стикеры',rec:'Запись…',tapStop:'Нажми, чтобы отправить',
-      draw:'Рисовать',clear:'Очистить',undo:'Назад',sendDraw:'Отправить рисунок',cancel:'Отмена',del:'Удалить сообщение?',yes:'Удалить',no:'Оставить',
+      draw:'Рисовать',clear:'Очистить',undo:'Назад',eraser:'Ластик',sendDraw:'Отправить рисунок',cancel:'Отмена',del:'Удалить сообщение?',yes:'Удалить',no:'Оставить',
       signin:'Попроси взрослого войти (Настройки → Сообщения).',signinK:'Войдите в Katya’s Day, чтобы открыть чат.',
       empty:'Напишите Миле! Стикер, голосовое или рисунок.',big:'Слишком большой файл.',noMic:'Нет доступа к микрофону.',
       today:'Сегодня',yesterday:'Вчера',fxTitle:'Выбери смешной голос',sendV:'Отправить',delV:'Удалить',fx_normal:'Обычный',fx_robot:'Робот',fx_deep:'Низкий',fx_high:'Писклявый',fx_chip:'Бурундук',fx_monster:'Монстр',fx_echo:'Эхо',voice:'Голосовое',photo:'Фото',drawing:'Рисунок',err:'Не отправилось. Проверьте интернет.',loading:'Загрузка…'}
@@ -126,6 +126,10 @@ const CSS=`
 .mkc-dr .sz.on{background:var(--mkc-ink);color:var(--mkc-bg)}
 .mkc-dr .sz i{display:block;border-radius:50%;background:currentColor}
 .mkc-dr .act{padding:9px 14px;border-radius:14px;background:var(--mkc-chip);font-weight:700}
+.mkc-dr .act.er{display:inline-flex;align-items:center;gap:6px}.mkc-dr .act.er.on{background:var(--mkc-ink);color:var(--mkc-bg)}
+.mkc-dr .ersz{display:inline-flex;align-items:center;gap:8px;padding:4px 10px;border-radius:14px;background:var(--mkc-chip)}.mkc-dr .ersz[hidden]{display:inline-flex;visibility:hidden}
+.mkc-dr .ersz i{display:block;border-radius:50%;border:2px solid currentColor}.mkc-dr .ersz .s{width:8px;height:8px}.mkc-dr .ersz .l{width:22px;height:22px}.mkc-dr .ersz input{width:120px}
+.mkc-ring{position:fixed;left:0;top:0;z-index:400;border:2.5px solid #3B2430;border-radius:50%;background:rgba(255,255,255,.35);box-shadow:0 0 0 2px rgba(255,255,255,.8);pointer-events:none;display:none}
 .mkc-dr .act.main{background:var(--mkc-me);color:#fff}
 .mkc-dr .cv{flex:1;display:grid;place-items:center;padding:12px;min-height:0}
 .mkc-dr canvas{background:#fff;border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.15);touch-action:none;max-width:100%;max-height:100%}
@@ -367,16 +371,21 @@ async function onPhoto(e){
 async function openFull(id,thumb){const v=$('#mkcView');v.querySelector('img').src=thumb;v.hidden=false;try{const d=await getMedia(id);if(d&&!v.hidden)v.querySelector('img').src=d}catch(e){}}
 
 /* ---------- drawing ---------- */
-const DR={color:'#E8435A',size:10,eraser:false,strokes:[],cur:null};
+const DR={color:'#E8435A',size:10,eraser:false,strokes:[],cur:null,mode:'pen',er:30};
+function drErase(x,y,r){const out=[],r2=r*r;for(const st of DR.strokes){const pts=[];for(let i=0;i<st.p.length;i++){const p=st.p[i];if(i){const q=st.p[i-1];const d=Math.hypot(p[0]-q[0],p[1]-q[1]);const n=Math.floor(d/(r/2));for(let k=1;k<=n;k++)pts.push([q[0]+(p[0]-q[0])*k/(n+1),q[1]+(p[1]-q[1])*k/(n+1)])}pts.push(p)}
+  let seg=[];for(const p of pts){if((p[0]-x)**2+(p[1]-y)**2<=r2){if(seg.length)out.push({c:st.c,s:st.s,p:seg});seg=[]}else seg.push(p)}if(seg.length)out.push({c:st.c,s:st.s,p:seg})}DR.strokes=out}
+let DRING=null;function dRing(cx,cy,d,hideMs){if(!DRING){DRING=document.createElement('div');DRING.className='mkc-ring';document.body.appendChild(DRING)}DRING.style.width=DRING.style.height=d+'px';DRING.style.transform=`translate(${cx-d/2}px,${cy-d/2}px)`;DRING.style.display='block';clearTimeout(dRing.t);if(hideMs!=null)dRing.t=setTimeout(()=>{DRING.style.display='none'},hideMs)}
 const COLORS=['#3B2430','#E8435A','#FF8FC0','#F2A33A','#FFD84D','#4E9E5E','#3D8BC8','#8E5CD9','#8B5A3C','#FFFFFF'];
 function setupDraw(){
   const tb=$('#mkcDrTb');
   tb.innerHTML=COLORS.map(c=>`<button class="sw" data-c="${c}" style="background:${c}"></button>`).join('')+
    [6,12,24].map(s=>`<button class="sz" data-s="${s}"><i style="width:${s*.8+4}px;height:${s*.8+4}px"></i></button>`).join('')+
+   `<button class="act er" data-m="erase"><svg viewBox="0 0 32 32" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M19 5l9 9-12 12H9l-5-5z"/><path d="M13 11l9 9"/><path d="M16 26h12"/></svg>${esc(C.t.eraser||'Eraser')}</button><label class="ersz" hidden><i class="s"></i><input type="range" min="8" max="60" value="30" id="mkcErSz"><i class="l"></i></label>`+
    `<span style="flex:1"></span><button class="act" data-d="undo">${esc(C.t.undo)}</button><button class="act" data-d="clear">${esc(C.t.clear)}</button><button class="act" data-d="cancel">${esc(C.t.cancel)}</button><button class="act main" data-d="send">${esc(C.t.sendDraw)}</button>`;
   tb.addEventListener('click',e=>{
-    const c=e.target.closest('[data-c]');if(c){DR.color=c.dataset.c;DR.eraser=c.dataset.c==='#FFFFFF';drawTb();return}
-    const s=e.target.closest('[data-s]');if(s){DR.size=+s.dataset.s;drawTb();return}
+    const m=e.target.closest('[data-m]');if(m){DR.mode=DR.mode==='erase'?'pen':'erase';drawTb();return}
+    const c=e.target.closest('[data-c]');if(c){DR.color=c.dataset.c;DR.eraser=c.dataset.c==='#FFFFFF';DR.mode='pen';drawTb();return}
+    const s=e.target.closest('[data-s]');if(s){DR.size=+s.dataset.s;DR.mode='pen';drawTb();return}
     const d=e.target.closest('[data-d]');if(!d)return;
     if(d.dataset.d==='undo'){DR.strokes.pop();redraw()}
     else if(d.dataset.d==='clear'){DR.strokes=[];redraw()}
@@ -384,11 +393,17 @@ function setupDraw(){
     else if(d.dataset.d==='send'){if(!DR.strokes.length){$('#mkcDraw').hidden=true;return}const cv=$('#mkcCv');sendMedia('draw',canvasURL(cv,1200,.8),{thumb:canvasURL(cv,360,.6)});$('#mkcDraw').hidden=true}
   });
   const cv=$('#mkcCv');const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};
-  cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);DR.cur={c:DR.color,s:DR.size*(e.pointerType==='pen'?(e.pressure||.5)*1.6:1),p:[pos(e)]};DR.strokes.push(DR.cur);redraw()});
-  cv.addEventListener('pointermove',e=>{if(!DR.cur)return;DR.cur.p.push(pos(e));redraw()});
+  tb.querySelector('#mkcErSz').addEventListener('input',e=>{DR.er=+e.target.value;const b=cv.getBoundingClientRect();dRing(b.left+b.width/2,b.top+b.height/2,DR.er*2*b.width/cv.width,700)});
+  const erAt=e=>{const p=pos(e),b=cv.getBoundingClientRect();drErase(p[0],p[1],DR.er);redraw();dRing(e.clientX,e.clientY,DR.er*2*b.width/cv.width)};
+  let edown=false;
+  cv.addEventListener('pointerdown',e=>{if(DR.mode==='erase'){edown=true;cv.setPointerCapture(e.pointerId);erAt(e)}},true);
+  cv.addEventListener('pointermove',e=>{if(DR.mode==='erase'&&edown)erAt(e)},true);
+  ['pointerup','pointercancel'].forEach(ev=>cv.addEventListener(ev,()=>{if(edown){edown=false;if(DRING)dRing.t=setTimeout(()=>{DRING.style.display='none'},350)}},true));
+  cv.addEventListener('pointerdown',e=>{if(DR.mode==='erase')return;cv.setPointerCapture(e.pointerId);DR.cur={c:DR.color,s:DR.size*(e.pointerType==='pen'?(e.pressure||.5)*1.6:1),p:[pos(e)]};DR.strokes.push(DR.cur);redraw()});
+  cv.addEventListener('pointermove',e=>{if(DR.mode==='erase'||!DR.cur)return;DR.cur.p.push(pos(e));redraw()});
   ['pointerup','pointercancel'].forEach(ev=>cv.addEventListener(ev,()=>{DR.cur=null}));
 }
-function drawTb(){C.root.querySelectorAll('#mkcDrTb .sw').forEach(b=>b.classList.toggle('on',b.dataset.c===DR.color));C.root.querySelectorAll('#mkcDrTb .sz').forEach(b=>b.classList.toggle('on',+b.dataset.s===DR.size))}
+function drawTb(){const er=DR.mode==='erase';C.root.querySelectorAll('#mkcDrTb .sw').forEach(b=>b.classList.toggle('on',!er&&b.dataset.c===DR.color));C.root.querySelectorAll('#mkcDrTb .sz').forEach(b=>b.classList.toggle('on',!er&&+b.dataset.s===DR.size));const eb=C.root.querySelector('#mkcDrTb .er');if(eb)eb.classList.toggle('on',er);const z=C.root.querySelector('#mkcDrTb .ersz');if(z)z.hidden=!er;const cv=C.root.querySelector('#mkcCv');if(cv)cv.style.cursor=er?'none':''}
 function redraw(){const cv=$('#mkcCv'),x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.lineCap='round';x.lineJoin='round';
   for(const s of DR.strokes){x.strokeStyle=s.c;x.lineWidth=s.s;x.beginPath();s.p.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));if(s.p.length===1)x.lineTo(s.p[0][0]+.1,s.p[0][1]);x.stroke()}}
 function openDraw(){DR.strokes=[];redraw();drawTb();$('#mkcDraw').hidden=false;
